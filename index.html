@@ -3,13 +3,13 @@
   <video
     id="vid"
     src="./jumpscare.mp4.mov"
-    crossorigin="anonymous"
     autoplay
+    muted
     playsinline
     webkit-playsinline
     loop
     preload="auto"
-    style="position: fixed; inset: 0; width: 100vw; height: 100dvh; object-fit: cover; background: #000000;"
+    style="position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; min-height: 100svh; object-fit: cover; background: #000000; z-index: 9999;"
   ></video>
 
   <script>
@@ -20,65 +20,83 @@
 
     let audioCtx = null;
     let gainNode = null;
+    let audioConnected = false;
 
-    function initAudioBoost() {
-      if (!audioCtx) {
+    function setupAudioBoost() {
+      if (audioConnected) {
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return;
+      }
+
+      try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
         const source = audioCtx.createMediaElementSource(vid);
         gainNode = audioCtx.createGain();
         gainNode.gain.value = BOOST_LEVEL;
-
         source.connect(gainNode);
         gainNode.connect(audioCtx.destination);
-      }
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
-      }
-    }
+        audioConnected = true;
 
-    function requestFullscreenView() {
-      const el = document.documentElement;
-      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        if (el.requestFullscreen) {
-          el.requestFullscreen().catch(() => {});
-        } else if (el.webkitRequestFullscreen) {
-          el.webkitRequestFullscreen();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
         }
+      } catch (e) {}
+    }
+
+    function tryMutedAutoplay() {
+      vid.muted = true;
+      vid.loop = true;
+      const p = vid.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {});
       }
     }
 
-    function startUnmuted() {
-      vid.loop = true;
-      vid.muted = false;
-      vid.volume = 1.0;
-      initAudioBoost();
-      return vid.play();
-    }
+    function enterPhoneFullscreen() {
+      try {
+        if (typeof vid.webkitEnterFullscreen === "function") {
+          vid.webkitEnterFullscreen();
+          return;
+        }
+      } catch (e) {}
 
-    function autoStart() {
-      startUnmuted().catch(() => {
-        // Fallback so video still autoplays immediately if browser blocks unmuted load
-        vid.muted = true;
-        vid.play().catch(() => {});
-      });
+      const target = vid.requestFullscreen ? vid : document.documentElement;
+      if (target && typeof target.requestFullscreen === "function") {
+        target.requestFullscreen().catch(() => {});
+      } else if (target && typeof target.webkitRequestFullscreen === "function") {
+        target.webkitRequestFullscreen();
+      }
     }
 
     function unlockSoundAndFullscreen() {
-      startUnmuted().catch(() => {});
-      requestFullscreenView();
+      setupAudioBoost();
+      vid.muted = false;
+      vid.volume = 1.0;
+      vid.loop = true;
+
+      const p = vid.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {});
+      }
+
+      enterPhoneFullscreen();
     }
+
+    vid.addEventListener("loadedmetadata", tryMutedAutoplay);
+    vid.addEventListener("canplay", tryMutedAutoplay);
+    window.addEventListener("DOMContentLoaded", tryMutedAutoplay);
+    window.addEventListener("load", tryMutedAutoplay);
 
     vid.addEventListener("ended", () => {
       vid.currentTime = 0;
       vid.play().catch(() => {});
     });
 
-    window.addEventListener("DOMContentLoaded", autoStart);
-    window.addEventListener("load", autoStart);
-
-    ["pointerdown", "touchstart", "click", "keydown"].forEach((eventName) => {
-      document.addEventListener(eventName, unlockSoundAndFullscreen, { passive: true });
+    ["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
+      document.addEventListener(evt, unlockSoundAndFullscreen, { passive: true });
     });
   </script>
 </body>
