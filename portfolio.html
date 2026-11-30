@@ -1,33 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title></title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    html,
-    body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000000;
-    }
-
-    video {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      object-fit: cover;
-      background: #000000;
-    }
-  </style>
 </head>
 <body>
   <video
@@ -36,29 +6,22 @@
     crossorigin="anonymous"
     autoplay
     playsinline
+    webkit-playsinline
     loop
     preload="auto"
   ></video>
 
   <script>
-    const BOOST_LEVEL = 5.0; // 1.0 = normal 100%, 5.0 = 500% loudness (adjust higher if needed)
+    const BOOST_LEVEL = 5.0; // 1.0 = normal 100%, 5.0 = 500% loudness
 
     const vid = document.getElementById("vid");
-    vid.muted = false;
-    vid.volume = 1.0;
+    vid.loop = true;
 
     let audioCtx = null;
     let gainNode = null;
 
     function initAudioBoost() {
-      if (audioCtx) {
-        if (audioCtx.state === "suspended") {
-          audioCtx.resume().catch(() => {});
-        }
-        return;
-      }
-
-      try {
+      if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
         const source = audioCtx.createMediaElementSource(vid);
@@ -67,16 +30,29 @@
 
         source.connect(gainNode);
         gainNode.connect(audioCtx.destination);
-      } catch (e) {
-        // Fallback to standard 100% video volume if Web Audio fails
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
       }
     }
 
-    function playUnmutedFullscreen() {
-      initAudioBoost();
+    function startUnmuted() {
+      vid.loop = true;
       vid.muted = false;
       vid.volume = 1.0;
-      vid.play().catch(() => {});
+      initAudioBoost();
+      return vid.play();
+    }
+
+    function autoStart() {
+      startUnmuted().catch(() => {
+        vid.muted = true;
+        vid.play().catch(() => {});
+      });
+    }
+
+    function unlockSoundAndFullscreen() {
+      startUnmuted().catch(() => {});
 
       const el = document.documentElement;
       if (el.requestFullscreen) {
@@ -86,18 +62,17 @@
       }
     }
 
-    window.addEventListener("load", () => {
-      initAudioBoost();
-      vid.muted = false;
-      vid.volume = 1.0;
-      vid.play().catch(() => {
-        // Browser autoplay policy blocked unmuted playback until user interaction
-      });
+    vid.addEventListener("ended", () => {
+      vid.currentTime = 0;
+      vid.play().catch(() => {});
     });
 
-    document.addEventListener("click", playUnmutedFullscreen, { once: true });
-    document.addEventListener("touchstart", playUnmutedFullscreen, { once: true });
-    document.addEventListener("keydown", playUnmutedFullscreen, { once: true });
+    window.addEventListener("DOMContentLoaded", autoStart);
+    window.addEventListener("load", autoStart);
+
+    ["pointerdown", "touchstart", "click", "keydown"].forEach((eventName) => {
+      document.addEventListener(eventName, unlockSoundAndFullscreen, { passive: true });
+    });
   </script>
 </body>
 </html>
