@@ -1,10 +1,13 @@
 </head>
 <body>
+  <div
+    id="black-overlay"
+    style="position: fixed; inset: 0; width: 100vw; height: 100dvh; min-height: 100svh; background: #000000; z-index: 10000; cursor: pointer;"
+  ></div>
+
   <video
     id="vid"
     src="./jumpscare.mp4.mov"
-    autoplay
-    muted
     playsinline
     webkit-playsinline
     loop
@@ -15,13 +18,14 @@
   <script>
     const BOOST_LEVEL = 5.0; // 1.0 = normal 100%, 5.0 = 500% loudness
 
+    const overlay = document.getElementById("black-overlay");
     const vid = document.getElementById("vid");
     vid.loop = true;
-    vid.muted = true;
 
     let audioCtx = null;
     let gainNode = null;
     let audioConnected = false;
+    let triggered = false;
 
     function setupAudioBoost() {
       if (audioConnected) {
@@ -47,16 +51,13 @@
       } catch (e) {}
     }
 
-    function playMutedNow() {
-      vid.muted = true;
-      vid.loop = true;
-      const p = vid.play();
-      if (p && typeof p.catch === "function") {
-        p.catch(() => {});
+    function triggerVideoOnClick() {
+      if (!triggered) {
+        triggered = true;
+        overlay.style.display = "none";
+        vid.currentTime = 0;
       }
-    }
 
-    function onUserTap() {
       setupAudioBoost();
       vid.muted = false;
       vid.volume = 1.0;
@@ -68,19 +69,13 @@
       }
     }
 
-    ["loadedmetadata", "loadeddata", "canplay"].forEach((evt) => {
-      vid.addEventListener(evt, playMutedNow);
-    });
-    window.addEventListener("DOMContentLoaded", playMutedNow);
-    window.addEventListener("load", playMutedNow);
-
     vid.addEventListener("ended", () => {
       vid.currentTime = 0;
       vid.play().catch(() => {});
     });
 
-    ["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
-      document.addEventListener(evt, onUserTap, { passive: true });
+    ["pointerdown", "touchstart", "click"].forEach((evt) => {
+      overlay.addEventListener(evt, triggerVideoOnClick, { passive: true });
     });
   </script>
 </body>
