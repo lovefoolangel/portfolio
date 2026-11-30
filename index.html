@@ -9,6 +9,7 @@
     webkit-playsinline
     loop
     preload="auto"
+    style="position: fixed; inset: 0; width: 100vw; height: 100dvh; object-fit: cover; background: #000000;"
   ></video>
 
   <script>
@@ -36,6 +37,17 @@
       }
     }
 
+    function requestFullscreenView() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+      }
+    }
+
     function startUnmuted() {
       vid.loop = true;
       vid.muted = false;
@@ -46,6 +58,7 @@
 
     function autoStart() {
       startUnmuted().catch(() => {
+        // Fallback so video still autoplays immediately if browser blocks unmuted load
         vid.muted = true;
         vid.play().catch(() => {});
       });
@@ -53,13 +66,7 @@
 
     function unlockSoundAndFullscreen() {
       startUnmuted().catch(() => {});
-
-      const el = document.documentElement;
-      if (el.requestFullscreen) {
-        el.requestFullscreen().catch(() => {});
-      } else if (el.webkitRequestFullscreen) {
-        el.webkitRequestFullscreen();
-      }
+      requestFullscreenView();
     }
 
     vid.addEventListener("ended", () => {
