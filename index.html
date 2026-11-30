@@ -9,7 +9,7 @@
     webkit-playsinline
     loop
     preload="auto"
-    style="position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; min-height: 100svh; object-fit: cover; background: #000000; z-index: 9999;"
+    style="position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; min-height: 100svh; object-fit: contain; background: #000000; z-index: 9999;"
   ></video>
 
   <script>
@@ -17,6 +17,7 @@
 
     const vid = document.getElementById("vid");
     vid.loop = true;
+    vid.muted = true;
 
     let audioCtx = null;
     let gainNode = null;
@@ -46,7 +47,7 @@
       } catch (e) {}
     }
 
-    function tryMutedAutoplay() {
+    function playMutedNow() {
       vid.muted = true;
       vid.loop = true;
       const p = vid.play();
@@ -71,7 +72,7 @@
       }
     }
 
-    function unlockSoundAndFullscreen() {
+    function onUserTap() {
       setupAudioBoost();
       vid.muted = false;
       vid.volume = 1.0;
@@ -85,10 +86,11 @@
       enterPhoneFullscreen();
     }
 
-    vid.addEventListener("loadedmetadata", tryMutedAutoplay);
-    vid.addEventListener("canplay", tryMutedAutoplay);
-    window.addEventListener("DOMContentLoaded", tryMutedAutoplay);
-    window.addEventListener("load", tryMutedAutoplay);
+    ["loadedmetadata", "loadeddata", "canplay"].forEach((evt) => {
+      vid.addEventListener(evt, playMutedNow);
+    });
+    window.addEventListener("DOMContentLoaded", playMutedNow);
+    window.addEventListener("load", playMutedNow);
 
     vid.addEventListener("ended", () => {
       vid.currentTime = 0;
@@ -96,7 +98,7 @@
     });
 
     ["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
-      document.addEventListener(evt, unlockSoundAndFullscreen, { passive: true });
+      document.addEventListener(evt, onUserTap, { passive: true });
     });
   </script>
 </body>
