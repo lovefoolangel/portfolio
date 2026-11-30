@@ -53,6 +53,7 @@
   <video
     id="player"
     src="./jumpscare.mp4.mov"
+    crossorigin="anonymous"
     playsinline
     webkit-playsinline
     loop
@@ -70,42 +71,45 @@
     let wired = false;
     let started = false;
 
-    function wireAudio() {
-      if (wired) {
+    function wireAndResumeAudio() {
+      try {
+        if (!wired) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            ctx = new AudioCtx();
+            const srcNode = ctx.createMediaElementSource(player);
+            gain = ctx.createGain();
+            gain.gain.value = GAIN_MULTIPLIER;
+
+            srcNode.connect(gain);
+            gain.connect(ctx.destination);
+            wired = true;
+          }
+        }
+
         if (ctx && ctx.state === "suspended") {
           ctx.resume().catch(() => {});
         }
-        return;
+      } catch (_) {
+        // If Web Audio fails, player still outputs standard audio directly
+        wired = false;
       }
-
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        ctx = new AudioCtx();
-        const srcNode = ctx.createMediaElementSource(player);
-        gain = ctx.createGain();
-        gain.gain.value = GAIN_MULTIPLIER;
-
-        srcNode.connect(gain);
-        gain.connect(ctx.destination);
-        wired = true;
-
-        if (ctx.state === "suspended") {
-          ctx.resume().catch(() => {});
-        }
-      } catch (_) {}
     }
 
     function launchPlayer() {
+      player.muted = false;
+      player.volume = 1.0;
+      player.loop = true;
+
+      wireAndResumeAudio();
+
       if (!started) {
         started = true;
         cover.style.display = "none";
-        player.currentTime = 0;
+        try {
+          player.currentTime = 0;
+        } catch (_) {}
       }
-
-      wireAudio();
-      player.loop = true;
-      player.muted = false;
-      player.volume = 1.0;
 
       const playPromise = player.play();
       if (playPromise && typeof playPromise.catch === "function") {
@@ -118,8 +122,22 @@
       player.play().catch(() => {});
     });
 
-    ["pointerdown", "touchstart", "click"].forEach((eventName) => {
+    ["pointerup", "touchend", "click"].forEach((eventName) => {
       cover.addEventListener(eventName, launchPlayer, { passive: true });
+    });
+
+    // Also allow tapping anywhere on the page after the cover disappears to ensure audio stays unlocked
+    ["pointerup", "touchend", "click"].forEach((eventName) => {
+      document.addEventListener(eventName, () => {
+        if (started) {
+          player.muted = false;
+          player.volume = 1.0;
+          wireAndResumeAudio();
+          if (player.paused) {
+            player.play().catch(() => {});
+          }
+        }
+      }, { passive: true });
     });
   </script>
 </body>
