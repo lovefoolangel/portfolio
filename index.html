@@ -9,7 +9,7 @@
     webkit-playsinline
     loop
     preload="auto"
-    style="position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; min-height: 100svh; object-fit: contain; background: #000000; z-index: 9999;"
+    style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 78vw; height: 62dvh; max-width: 900px; max-height: 75dvh; object-fit: contain; background: #000000; z-index: 9999;"
   ></video>
 
   <script>
@@ -56,22 +56,6 @@
       }
     }
 
-    function enterPhoneFullscreen() {
-      try {
-        if (typeof vid.webkitEnterFullscreen === "function") {
-          vid.webkitEnterFullscreen();
-          return;
-        }
-      } catch (e) {}
-
-      const target = vid.requestFullscreen ? vid : document.documentElement;
-      if (target && typeof target.requestFullscreen === "function") {
-        target.requestFullscreen().catch(() => {});
-      } else if (target && typeof target.webkitRequestFullscreen === "function") {
-        target.webkitRequestFullscreen();
-      }
-    }
-
     function onUserTap() {
       setupAudioBoost();
       vid.muted = false;
@@ -82,8 +66,6 @@
       if (p && typeof p.catch === "function") {
         p.catch(() => {});
       }
-
-      enterPhoneFullscreen();
     }
 
     ["loadedmetadata", "loadeddata", "canplay"].forEach((evt) => {
